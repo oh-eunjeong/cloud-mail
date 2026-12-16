@@ -2,10 +2,9 @@ import i18next from 'i18next';
 import zh from './zh.js'
 import en from './en.js'
 import app from '../hono/hono';
-import zhTW from './zh-tw';
 
 app.use('*', async (c, next) => {
-	const lang = c.req.header('accept-language')?.split('-')[0]
+	const lang = c.req.header('accept-language')?.split('-')[0] || 'en'
 	i18next.init({
 		lng: lang,
 	});
@@ -19,16 +18,13 @@ const resources = {
 	zh: {
 		translation: zh,
 	},
-	zhTW: {
-		translation: zhTW
-	}
 };
 
 i18next.init({
-	fallbackLng: 'zh',
+	fallbackLng: 'en',
 	resources,
 });
 
-export const t = (key) => i18next.t(key)
+export const t = (key, values) => i18next.t(key, values)
 
 export default i18next;

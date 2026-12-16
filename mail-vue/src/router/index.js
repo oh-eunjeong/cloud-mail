@@ -22,7 +22,7 @@ const routes = [
                 }
             },
             {
-                path: '/message',
+                path: '/:mailbox(inbox|starred|sent|all-mail)/messages',
                 name: 'content',
                 component: () => import('@/views/content/index.vue'),
                 meta: {
@@ -55,6 +55,10 @@ const routes = [
 
     },
     {
+        path: '/messages',
+        redirect: '/inbox/messages'
+    },
+    {
         path: '/login',
         name: 'login',
         component: () => import('@/views/login/index.vue')
@@ -84,6 +88,7 @@ NProgress.configure({
 });
 
 let timer
+let first = true
 
 router.beforeEach((to, from, next) => {
 
@@ -91,23 +96,24 @@ router.beforeEach((to, from, next) => {
         clearTimeout(timer)
     }
 
-    // 延迟 50ms 才启动进度条
-    timer = setTimeout(() => {
-        NProgress.start()
-    }, 50)
+    if (!first) {
+        timer = setTimeout(() => {
+            NProgress.start()
+        }, 100)
+    }
 
     const token = localStorage.getItem('token')
 
-    if (!token && to.name !== 'login') {
+    if (!token && !to.path.startsWith('/login')) {
         return next({name: 'login'})
     }
 
-    if (!token && to.name === 'login') {
+    if (!token && to.path.startsWith('/login')) {
         loadBackground(next)
         return
     }
 
-    if (token && to.name === 'login') {
+    if (token && to.path.startsWith('/login')) {
         return next(from.path)
     }
 
@@ -116,27 +122,44 @@ router.beforeEach((to, from, next) => {
 })
 
 function loadBackground(next) {
-    console.log(131231)
+
     const settingStore = useSettingStore();
-    const src = cvtR2Url(settingStore.settings.background);
 
-    const img = new Image();
-    img.src = src;
+    if (settingStore.settings.background) {
 
-    img.onload = () => {
+        const src = cvtR2Url(settingStore.settings.background);
+
+        const img = new Image();
+        img.src = src;
+
+        img.onload = () => {
+            next()
+        };
+
+        img.onerror = () => {
+            console.warn("背景图片加载失败:", img.src);
+            next()
+        };
+
+        setTimeout(() => {
+            console.warn("背景加载超时，已放行");
+            next()
+        }, 3000)
+
+    } else {
         next()
-    };
+    }
 
-    img.onerror = () => {
-        console.warn("背景图片加载失败:", img.src);
-        next()
-    };
 }
 
 router.afterEach((to) => {
 
     clearTimeout(timer)
-    NProgress.done();
+    if (first) {
+        removeLoading()
+    } else {
+        NProgress.done();
+    }
 
     const uiStore = useUiStore()
     if (to.meta.menu) {
@@ -150,6 +173,17 @@ router.afterEach((to) => {
     if (window.innerWidth < 1025) {
         uiStore.asideShow = false
     }
+
+    first = false
 })
+
+function removeLoading() {
+    const doc = document.getElementById('loading-first');
+    if (!doc) {
+        return;
+    }
+
+    doc.remove()
+}
 
 export default router

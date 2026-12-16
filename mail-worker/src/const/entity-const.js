@@ -7,6 +7,13 @@ export const userConst = {
 	}
 }
 
+export const accountConst = {
+	allReceive: {
+		CLOSE: 0,
+		OPEN: 1
+	}
+}
+
 export const roleConst = {
 	isDefault: {
 		CLOSE: 0,
@@ -41,7 +48,12 @@ export const emailConst = {
 		COMPLAINED: 4,
 		DELAYED: 5,
 		SAVING: 6,
-		NOONE: 7
+		NOONE: 7,
+		FAILED: 8
+	},
+	unread: {
+		UNREAD: 0,
+		READ: 1
 	}
 }
 
@@ -87,6 +99,11 @@ export const settingConst = {
 		CLOSE: 1,
 		COUNT: 2,
 	},
+	loginVerify: {
+		OPEN: 0,
+		CLOSE: 1,
+		COUNT: 2,
+	},
 	addEmailVerify: {
 		OPEN: 0,
 		CLOSE: 1,
@@ -100,6 +117,10 @@ export const settingConst = {
 		OPEN: 0,
 		CLOSE: 1,
 	},
+	webhookStatus: {
+		OPEN: 0,
+		CLOSE: 1,
+	},
 	ruleType: {
 		ALL: 0,
 		RULE: 1
@@ -107,12 +128,33 @@ export const settingConst = {
 	noRecipient: {
 		OPEN: 0,
 		CLOSE: 1,
+	},
+	kvStorage: {
+		OPEN: 0,
+		CLOSE: 1
+	},
+	forcePathStyle: {
+		OPEN: 0,
+		CLOSE: 1
+	},
+	aiCode: {
+		OPEN: 0,
+		CLOSE: 1
+	},
+	syncDelete: {
+		OPEN: 0,
+		CLOSE: 1
+	},
+	authRefresh: {
+		OPEN: 1,
+		CLOSE: 0
 	}
 }
 
 export const verifyRecordType = {
 	REG: 0,
 	ADD: 1,
+	LOGIN: 2,
 }
 
 

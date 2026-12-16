@@ -2,6 +2,7 @@ name = "cloud-mail"
 main = "src/index.js"
 compatibility_date = "2025-06-04"
 compatibility_flags = ["nodejs_compat"]
+keep_vars = true
 
 [observability]
 enabled = true
@@ -27,6 +28,20 @@ run_worker_first = true
 
 [triggers]
 crons = ["0 */1 * * *"]
+
+[[send_email]]
+name = "forward"
+
+[ai]
+binding = "ai"
+
+[[durable_objects.bindings]]
+name = "ws"
+class_name = "MailHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MailHub"]
 
 [vars]
 orm_log = false

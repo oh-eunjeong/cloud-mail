@@ -9,7 +9,7 @@ lerna-debug.log*
 node_modules
 dist-ssr
 *.local
-
+dist
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -19,11 +19,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
 mail-vue/node_modules
 mail-vue/dist
 .wrangler
 .venv
+git-tools.js
 .env
 .env.*
 mail-worker/.env
