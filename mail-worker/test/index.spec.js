@@ -1,20 +1,21 @@
-import { env, createExecutionContext, waitOnExecutionContext, SELF } from 'cloudflare:test';
-import { describe, it, expect } from 'vitest';
-import worker from '../src';
+import { describe, expect, it } from 'vitest';
+import { SELF } from 'cloudflare:test';
 
-describe('Hello World worker', () => {
-	it('responds with Hello World! (unit style)', async () => {
-		const request = new Request('http://example.com');
-		// Create an empty context to pass to `worker.fetch()`.
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		// Wait for all `Promise`s passed to `ctx.waitUntil()` to settle before running test assertions
-		await waitOnExecutionContext(ctx);
-		expect(await response.text()).toMatchInlineSnapshot(`"Hello World!"`);
+describe('Cloud Mail Worker', () => {
+	it('requires a WebSocket upgrade on the realtime route', async () => {
+		const response = await SELF.fetch('https://example.test/realtime');
+
+		expect(response.status).toBe(426);
+		expect(await response.text()).toBe('Expected WebSocket upgrade');
 	});
 
-	it('responds with Hello World! (integration style)', async () => {
-		const response = await SELF.fetch('http://example.com');
-		expect(await response.text()).toMatchInlineSnapshot(`"Hello World!"`);
+	it('initializes and serves public settings for a single configured domain', async () => {
+		const response = await SELF.fetch('https://example.test/api/setting/websiteConfig');
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			code: 200,
+			data: { title: 'Cloud Mail', domainList: ['@cloud-mail.test'] },
+		});
 	});
 });
