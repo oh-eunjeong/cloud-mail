@@ -180,7 +180,7 @@ const en = {
     emailSetting: 'Email',
     receiveEmail: 'Receive email',
     autoRefresh: 'Auto refresh',
-    autoRefreshDesc: 'Push new mail in real time',
+    autoRefreshDesc: 'Automatically check for new mail',
     sendEmail: 'Send email',
     resendToken: 'Resend token',
     cloudflareEmailSending: 'Cloudflare email sending',

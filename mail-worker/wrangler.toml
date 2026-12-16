@@ -35,14 +35,6 @@ name = "forward"
 [ai]
 binding = "ai"
 
-[[durable_objects.bindings]]
-name = "ws"
-class_name = "MailHub"
-
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["MailHub"]
-
 [vars]
 orm_log = false
 domain = ["DOMAIN_NAME"]

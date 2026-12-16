@@ -1,8 +1,9 @@
 // 收件箱 / 全部邮件的 WebSocket 客户端。
-// 连接期间靠推送刷新列表；断开后指数退避重连（1s、2s、4s… 最长 30s），重连成功后补拉，不再按间隔轮询。
+// 有实时推送时使用 WebSocket，兼容部署按已保存的间隔刷新。
 const HEARTBEAT_MS = 25_000;
 const RECONNECT_MAX_MS = 30_000;
 const PULL_DEBOUNCE_MS = 150;
+const MAX_POLL_SECONDS = 2_147_483;
 // 与 Worker 约定：鉴权 / Origin / 全部邮件权限失败时用此关闭码，不再重连。
 const CLOSE_UNAUTHORIZED = 4401;
 
@@ -19,6 +20,7 @@ export function createWsClient(scope) {
 	let heartbeatTimer = null;
 	let reconnectTimer = null;
 	let pullTimer = null;
+	let pollingTimer = null;
 	let connected = false;
 	let hasConnected = false;
 	let listenersBound = false;
@@ -50,14 +52,24 @@ export function createWsClient(scope) {
 	// 按自动刷新开关决定连接或断开。
 	function sync() {
 		if (shouldConnect()) {
+			clearPolling();
 			connect();
 			return;
 		}
 		disconnect();
+		const seconds = Number(options?.pollInterval?.());
+		if (options && getToken() && options.isEnabled?.()
+			&& options.realtimeAvailable?.() === false && Number.isSafeInteger(seconds)
+			&& seconds > 0 && seconds <= MAX_POLL_SECONDS) {
+			pollingTimer = window.setInterval(() => {
+				if (getToken() && document.visibilityState === 'visible') schedulePull();
+			}, seconds * 1000);
+		}
 	}
 
 	function shouldConnect() {
-		return Boolean(options && getToken() && options.isEnabled?.() && !authRejected);
+		return Boolean(options && getToken() && options.isEnabled?.()
+			&& options.realtimeAvailable?.() !== false && !authRejected);
 	}
 
 	function getToken() {
@@ -181,6 +193,8 @@ export function createWsClient(scope) {
 	}
 
 	function disconnect() {
+		clearPolling();
+		clearPullTimer();
 		clearHeartbeat();
 		clearReconnectTimer();
 		if (socket) {
@@ -189,6 +203,13 @@ export function createWsClient(scope) {
 			socket = null;
 		}
 		setConnected(false);
+	}
+
+	function clearPolling() {
+		if (pollingTimer !== null) {
+			window.clearInterval(pollingTimer);
+			pollingTimer = null;
+		}
 	}
 
 	// 断开后指数退避：1s、2s、4s… 封顶 30s。

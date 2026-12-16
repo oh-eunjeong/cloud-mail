@@ -5,7 +5,8 @@ const constant = {
 	TOKEN_EXPIRE: 60 * 60 * 24 * 30,
 	// Bump this number to invalidate every existing login token.
 	AUTH_GEN: 1,
-	SETTING_VERSION: 300,
+	SETTING_VERSION: 301,
+	AUTO_REFRESH_DEFAULT_SECONDS: 20,
 	ATTACHMENT_PREFIX: 'attachments/',
 	BACKGROUND_PREFIX: 'static/background/',
 	ADMIN_ROLE: {

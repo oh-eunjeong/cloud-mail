@@ -180,7 +180,7 @@ const zh = {
     emailSetting: '邮件设置',
     receiveEmail: '邮件接收',
     autoRefresh: '自动刷新',
-    autoRefreshDesc: '有新邮件时实时推送',
+    autoRefreshDesc: '自动检查新邮件',
     sendEmail: '邮件发送',
     resendToken: 'Resend Token',
     cloudflareEmailSending: 'Cloudflare 邮件发送',

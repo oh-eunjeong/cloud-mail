@@ -86,9 +86,10 @@ const clearLoading = ref(false)
 let pullTimer = null
 
 onMounted(() => {
-  // 全部邮件实时：连共享 hub，含无人收件；重连后补拉
   allEmailWs.start({
     isEnabled: () => isAutoRefreshEnabled(settingStore.settings.autoRefresh),
+    realtimeAvailable: () => settingStore.settings.realtimeAvailable === true,
+    pollInterval: () => settingStore.settings.autoRefreshTime,
     onMessage: () => schedulePullLatest(),
     onReconnect: () => schedulePullLatest(),
   });
@@ -102,7 +103,8 @@ onBeforeUnmount(() => {
   allEmailWs.stop()
 })
 
-watch(() => settingStore.settings.autoRefresh, () => {
+watch(() => [settingStore.settings.autoRefresh, settingStore.settings.autoRefreshTime,
+  settingStore.settings.realtimeAvailable], () => {
   allEmailWs.sync()
 })
 

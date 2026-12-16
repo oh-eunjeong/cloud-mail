@@ -10,7 +10,9 @@ describe('Cloud Mail Worker', () => {
 	});
 
 	it('initializes and serves public settings for a single configured domain', async () => {
-		const response = await SELF.fetch('https://example.test/api/setting/websiteConfig');
+		const response = await SELF.fetch('https://example.test/api/setting/websiteConfig', {
+			headers: { Authorization: 'anonymous' },
+		});
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toMatchObject({

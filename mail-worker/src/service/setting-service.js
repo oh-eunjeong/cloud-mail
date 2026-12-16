@@ -11,13 +11,13 @@ import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
 import { dbInit } from '../init/init';
+import { sql } from 'drizzle-orm';
 
 const settingService = {
 
 	async refresh(c) {
 		const settingRow = await orm(c).select().from(setting).get();
 		settingRow.resendTokens = JSON.parse(settingRow.resendTokens);
-		settingRow.r2Domain = '';
 		settingRow.version = constant.SETTING_VERSION;
 		await c.env.kv.put(KvConst.SETTING, JSON.stringify(settingRow));
 		return this.load(c, settingRow);
@@ -72,7 +72,7 @@ const settingService = {
 		setting.loginVerifyCount ??= 1;
 
 		setting.emailPrefixFilter = setting.emailPrefixFilter.split(",").filter(Boolean);
-		setting.autoRefresh = Number(setting.autoRefresh) === 1 ? 1 : 2; // 1 关闭，2 开启
+		setting.r2Domain = '';
 
 		c.set?.('setting', setting);
 		return setting;
@@ -80,10 +80,15 @@ const settingService = {
 
 	async get(c) {
 
-		const [settingRow, recordList] = await Promise.all([
-			await this.query(c),
+		const settingRow = await this.query(c);
+		const [refresh, recordList] = await Promise.all([
+			orm(c).select({ seconds: setting.autoRefreshTime }).from(setting).get(),
 			verifyRecordService.selectListByIP(c)
 		]);
+		// Another version can commit the interval before its KV refresh is visible.
+		settingRow.autoRefreshTime = refresh.seconds;
+		settingRow.autoRefresh = refresh.seconds > 0 ? 2 : 1;
+		settingRow.realtimeAvailable = Boolean(c.env.ws);
 
 		settingRow.secretKey = settingRow.secretKey ? `${settingRow.secretKey.slice(0, 6)}******` : null;
 
@@ -143,15 +148,23 @@ const settingService = {
 
 		params.resendTokens = JSON.stringify(resendTokens);
 
-		if (params.autoRefresh !== undefined) {
-			params.autoRefresh = Number(params.autoRefresh) === 1 ? 1 : 2;
+		const { autoRefresh, autoRefreshTime, ...values } = params;
+		if (autoRefresh !== undefined) {
+			values.autoRefreshTime = Number(autoRefresh) === 1
+				? 0
+				: sql`CASE WHEN ${setting.autoRefreshTime} > 0 THEN ${setting.autoRefreshTime} ELSE ${constant.AUTO_REFRESH_DEFAULT_SECONDS} END`;
+		} else if (autoRefreshTime !== undefined) {
+			const seconds = Number(autoRefreshTime);
+			if (Number.isSafeInteger(seconds) && seconds >= 0) {
+				values.autoRefreshTime = seconds;
+			}
 		}
 
 		if (params.loginVerifyCount !== undefined && (!Number.isSafeInteger(params.loginVerifyCount) || params.loginVerifyCount < 1)) {
 			params.loginVerifyCount = 1;
 		}
 
-		await orm(c).update(setting).set({ ...params }).returning().get();
+		await orm(c).update(setting).set(values).returning().get();
 		await this.refresh(c);
 	},
 
@@ -219,6 +232,8 @@ const settingService = {
 			manyEmail: settingRow.manyEmail,
 			addEmail: settingRow.addEmail,
 			autoRefresh: settingRow.autoRefresh,
+			autoRefreshTime: settingRow.autoRefreshTime,
+			realtimeAvailable: settingRow.realtimeAvailable,
 			addEmailVerify: settingRow.addEmailVerify,
 			registerVerify: settingRow.registerVerify,
 			loginVerify: settingRow.loginVerify,

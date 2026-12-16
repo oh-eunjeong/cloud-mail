@@ -44,9 +44,10 @@ let pullTimer = null
 
 onMounted(() => {
   emailStore.emailScroll = scroll;
-  // 收件箱实时：推送或重连后再拉 emailLatest，不按间隔轮询
   inboxWs.start({
     isEnabled: () => isAutoRefreshEnabled(settingStore.settings.autoRefresh),
+    realtimeAvailable: () => settingStore.settings.realtimeAvailable === true,
+    pollInterval: () => settingStore.settings.autoRefreshTime,
     onMessage: onWsMessage,
     onReconnect: () => schedulePullLatest(),
   });
@@ -72,7 +73,8 @@ watch(
   {deep: true}
 )
 
-watch(() => settingStore.settings.autoRefresh, () => {
+watch(() => [settingStore.settings.autoRefresh, settingStore.settings.autoRefreshTime,
+  settingStore.settings.realtimeAvailable], () => {
   inboxWs.sync()
 })
 
