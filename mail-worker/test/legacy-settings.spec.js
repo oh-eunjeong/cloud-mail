@@ -1,6 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { afterEach, expect, it } from 'vitest';
 import KvConst from '../src/const/kv-const';
+import r2Service from '../src/service/r2-service';
 import settingService from '../src/service/setting-service';
 import legacySchema from './fixtures/legacy-schema.sql?raw';
 
@@ -35,17 +36,25 @@ it('keeps legacy settings authoritative across partial migrations and a cache mi
 	await env.db.batch([
 		env.db.prepare('ALTER TABLE setting ADD COLUMN login_verify INTEGER NOT NULL DEFAULT 1'),
 		env.db.prepare('ALTER TABLE setting ADD COLUMN auto_refresh INTEGER NOT NULL DEFAULT 1'),
+		env.db.prepare("ALTER TABLE setting ADD COLUMN notice_title TEXT NOT NULL DEFAULT 'Existing notice'"),
 		env.db.prepare('UPDATE setting SET login_verify = 2'),
 		env.db.prepare("INSERT INTO email (account_id, user_id, subject) VALUES (1, 1, 'Legacy message')"),
 	]);
 	await env.kv.put(KvConst.SETTING, JSON.stringify({ autoRefreshTime: 7 }));
 
 	expect(await readWebsiteSettings()).toMatchObject({
-		title: 'Legacy fixture', autoRefresh: 2, autoRefreshTime: 7, realtimeAvailable: false,
+		title: 'Legacy fixture', noticeTitle: 'Existing notice',
+		autoRefresh: 2, autoRefreshTime: 7, realtimeAvailable: false,
 	});
 	expect(await env.kv.get(KvConst.SETTING, 'json')).toMatchObject({
 		autoRefreshTime: 7, r2Domain: 'https://storage.test',
+		bucket: '', region: '', endpoint: '', s3AccessKey: '', s3SecretKey: '',
 	});
+	expect(await r2Service.storageType({ env })).toBe('R2');
+	await env.r2.put('synthetic-legacy-attachment', 'owner attachment fixture');
+	const attachment = await SELF.fetch('https://example.test/oss/synthetic-legacy-attachment');
+	expect(attachment.status).toBe(200);
+	expect(await attachment.text()).toBe('owner attachment fixture');
 
 	await settingService.set({ env }, { autoRefresh: 2 });
 	expect(await env.db.prepare('SELECT auto_refresh_time FROM setting').first('auto_refresh_time')).toBe(7);

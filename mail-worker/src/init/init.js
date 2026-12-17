@@ -3,6 +3,11 @@ import constant from '../const/constant';
 
 const additiveColumns = {
 	setting: {
+		bucket: `TEXT NOT NULL DEFAULT ''`,
+		region: `TEXT NOT NULL DEFAULT ''`,
+		endpoint: `TEXT NOT NULL DEFAULT ''`,
+		s3_access_key: `TEXT NOT NULL DEFAULT ''`,
+		s3_secret_key: `TEXT NOT NULL DEFAULT ''`,
 		login_verify: `INTEGER NOT NULL DEFAULT 1`,
 		login_verify_count: `INTEGER NOT NULL DEFAULT 1`,
 		auto_clean_days: `INTEGER NOT NULL DEFAULT 0`,

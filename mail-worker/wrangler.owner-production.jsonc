@@ -1,0 +1,36 @@
+{
+  "name": "cloud-mail",
+  "main": "./src/index.js",
+  "compatibility_date": "2025-06-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "head_sampling_rate": 1
+    },
+    "traces": { "enabled": false }
+  },
+  "d1_databases": [{
+    "binding": "db",
+    "database_name": "cloud_mail",
+    "database_id": "11111111-1111-4111-8111-111111111111"
+  }],
+  "kv_namespaces": [{
+    "binding": "kv",
+    "id": "11111111111111111111111111111111"
+  }],
+  "r2_buckets": [{
+    "binding": "r2",
+    "bucket_name": "cloud-mail-r2"
+  }],
+  "assets": {
+    "binding": "assets",
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  }
+}
