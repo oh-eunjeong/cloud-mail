@@ -25,8 +25,25 @@ config="$evidence/lookup.json"
 jq -n --arg account "$account" '{name:"cloud-mail",account_id:$account}' >"$config"
 wrangler() { pnpm exec wrangler "$@" --config "$config"; }
 
+wrangler_json() {
+  local step=$1 status
+  shift
+  if wrangler "$@" >"$evidence/$step.out" 2>"$evidence/$step.err"; then
+    if ! jq -es 'length == 1 and (.[0] | type == "object" or type == "array")' "$evidence/$step.out" >/dev/null 2>&1; then
+      printf '%s: Wrangler stdout is not one JSON object or array\n' "$step" >&2
+      return 1
+    fi
+    cat "$evidence/$step.out"
+  else
+    status=$?
+    printf '%s: Wrangler failed (exit %s)\n' "$step" "$status" >&2
+    grep -Eo 'HTTP [45][0-9]{2}|\[code: [0-9]+\]' "$evidence/$step.err" >&2 || :
+    return "$status"
+  fi
+}
+
 serving_version() {
-  wrangler deployments status --json | jq -er '
+  wrangler_json deployment-status deployments status --json | jq -er '
     select(.versions | length == 1) | .versions[0] |
     select(.percentage == 100) | .version_id'
 }
@@ -44,7 +61,7 @@ verify_bindings() {
 }
 
 active=$(serving_version)
-wrangler versions view "$active" --json >"$evidence/active.json"
+wrangler_json active-version versions view "$active" --json >"$evidence/active.json"
 database=$(jq -er '.resources.bindings[] | select(.name == "db") | .database_id' "$evidence/active.json")
 namespace=$(jq -er '.resources.bindings[] | select(.name == "kv") | (.namespace_id // .id)' "$evidence/active.json")
 [[ "$(fingerprint "$database")" == deff2eb8e58d00578de6a622652ce556f8b291410fe83ec6471d4718bf5ae42a ]]
@@ -55,7 +72,12 @@ jq --arg root "$PWD" --arg account "$account" --arg database "$database" --arg n
   .account_id = $account | .d1_databases[0].database_id = $database |
   .kv_namespaces[0].id = $namespace | .main = ($root + "/src/index.js") |
   .assets.directory = ($root + "/dist")' "$template" >"$config"
-wrangler d1 execute db --remote --json --command +  "SELECT EXISTS(SELECT 1 FROM pragma_table_info('setting') WHERE name='auto_refresh_time') AS legacy_refresh" +  | jq -e '.[0].results[0].legacy_refresh == 1' >/dev/null
+query="SELECT EXISTS(SELECT 1 FROM pragma_table_info('setting') WHERE name='auto_refresh_time') AS legacy_refresh"
+wrangler_json d1-schema d1 execute db --remote --json --command "$query" >"$evidence/schema.json"
+jq -e '.[0].results[0].legacy_refresh == 1' "$evidence/schema.json" >/dev/null || {
+  echo 'd1-schema: the pinned database did not report the legacy refresh column'
+  exit 1
+}
 wrangler versions deploy "$active@100%" --dry-run --yes
 printf 'Owner Cloudflare preflight passed for active rollback version %s\n' "$active"
 
@@ -72,16 +94,16 @@ fi
 [[ "${EXPECTED_COMMIT:-}" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
 [[ "${ROLLBACK_VERSION:-}" == "$active" ]]
 
-wrangler versions upload --tag "git-$GITHUB_SHA" --message "Cloud Mail compatible $GITHUB_SHA" +  --keep-vars >"$evidence/upload.log" 2>&1 || {
+wrangler versions upload --tag "git-$GITHUB_SHA" --message "Cloud Mail compatible $GITHUB_SHA" --keep-vars >"$evidence/upload.log" 2>&1 || {
     echo 'Version upload failed. Inspect the Cloudflare release before retrying.'
     exit 1
   }
 candidate=$(awk -F ': ' '/^Worker Version ID:/{print $2}' "$evidence/upload.log")
 [[ "$candidate" =~ ^[0-9a-f-]{36}$ ]]
 printf 'Uploaded candidate version %s\n' "$candidate"
-wrangler versions view "$candidate" --json >"$evidence/candidate.json"
+wrangler_json candidate-version versions view "$candidate" --json >"$evidence/candidate.json"
 verify_bindings "$evidence/candidate.json"
-jq -e -n --slurpfile prior "$evidence/active.json" --slurpfile next "$evidence/candidate.json" +  --arg tag "git-$GITHUB_SHA" '
+jq -e -n --slurpfile prior "$evidence/active.json" --slurpfile next "$evidence/candidate.json" --arg tag "git-$GITHUB_SHA" '
     def persisted: .resources.bindings | map(select(.type != "assets")) | sort_by(.name);
     ($prior[0] | persisted) == ($next[0] | persisted) and
     $next[0].annotations["workers/tag"] == $tag' >/dev/null
@@ -90,7 +112,7 @@ jq -e -n --slurpfile prior "$evidence/active.json" --slurpfile next "$evidence/c
 wrangler versions deploy "$candidate@100%" --dry-run --yes
 wrangler versions deploy "$candidate@100%" --message "Cloud Mail compatible $GITHUB_SHA" --yes
 [[ "$(serving_version)" == "$candidate" ]]
-wrangler deployments status --json | jq '{id,created_on,versions}'
+wrangler_json final-deployment deployments status --json | jq '{id,created_on,versions}'
 
 asset=$(node -e 'const fs = require("node:fs"); const html = fs.readFileSync("dist/index.html", "utf8"); process.stdout.write(html.match(/<script[^>]+src="(\/assets\/[^"]+\.js)"/)[1])')
 for attempt in 1 2 3 4; do
